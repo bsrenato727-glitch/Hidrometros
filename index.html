@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HidroControle - Registro de Leitura Cagece</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: { extend: { fontFamily: { display:['Space Grotesk','sans-serif'], body:['DM Sans','sans-serif'] } } }
+        }
+    </script>
+    <style>
+        :root {
+            --bg:#060d18;--card:#0c1524;--card-hover:#111d30;--border:#1a2a42;
+            --text:#e2e8f0;--muted:#7a8ba5;--primary:#06b6d4;--primary-dim:rgba(6,182,212,.12);
+            --success:#10b981;--danger:#ef4444;--warning:#f59e0b;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+        ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+        .bg-blob{position:fixed;border-radius:50%;pointer-events:none;filter:blur(100px);opacity:.07;z-index:0}
+        .blob-1{width:500px;height:500px;background:#06b6d4;top:-100px;left:-100px;animation:blobFloat 25s ease-in-out infinite}
+        .blob-2{width:400px;height:400px;background:#0891b2;bottom:-50px;right:-80px;animation:blobFloat 20s ease-in-out infinite reverse}
+        .blob-3{width:300px;height:300px;background:#0e7490;top:50%;left:50%;transform:translate(-50%,-50%);animation:blobFloat 30s ease-in-out infinite}
+        @keyframes blobFloat{0%,100%{transform:translate(0,0) scale(1)}25%{transform:translate(30px,-40px) scale(1.05)}50%{transform:translate(-20px,30px) scale(.95)}75%{transform:translate(40px,20px) scale(1.02)}}
+        .wave-container{position:absolute;bottom:-1px;left:0;width:100%;overflow:hidden;line-height:0}
+        .wave-container svg{display:block;width:calc(100% + 2px);height:40px}
+        .meter-tabs{display:flex;gap:4px;padding:4px;background:#080f1c;border:1px solid var(--border);border-radius:14px}
+        .meter-tab{flex:1;padding:10px 16px;border-radius:10px;cursor:pointer;transition:all .25s;text-align:center;border:1px solid transparent}
+        .meter-tab:hover{background:rgba(255,255,255,.03)}
+        .meter-tab.active-geral{background:rgba(6,182,212,.1);border-color:rgba(6,182,212,.3)}
+        .meter-tab.active-comum{background:rgba(168,85,247,.1);border-color:rgba(168,85,247,.3)}
+        .meter-tab .tab-icon{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:4px;transition:all .25s}
+        .meter-tab.active-geral .tab-icon{background:rgba(6,182,212,.2)}
+        .meter-tab.active-comum .tab-icon{background:rgba(168,85,247,.2)}
+        .meter-tab .tab-indicator{width:6px;height:6px;border-radius:50%;margin:4px auto 0;transition:all .25s;opacity:0}
+        .meter-tab.active-geral .tab-indicator{background:#06b6d4;opacity:1}
+        .meter-tab.active-comum .tab-indicator{background:#a855f7;opacity:1}
+        .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+        .day-cell{position:relative;border-radius:10px;padding:4px 5px;cursor:pointer;transition:all .2s;border:1px solid transparent;min-height:58px}
+        .day-cell:hover{transform:translateY(-1px)}
+        .day-cell.has-ok{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.2)}
+        .day-cell.has-ok:hover{background:rgba(16,185,129,.15)}
+        .day-cell.has-over{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.2)}
+        .day-cell.has-over:hover{background:rgba(239,68,68,.15)}
+        .day-cell.has-neutral{background:rgba(6,182,212,.06);border-color:rgba(6,182,212,.15)}
+        .day-cell.has-neutral:hover{background:rgba(6,182,212,.12)}
+        .day-cell.has-neutral-comum{background:rgba(168,85,247,.06);border-color:rgba(168,85,247,.15)}
+        .day-cell.has-neutral-comum:hover{background:rgba(168,85,247,.12)}
+        .day-cell.empty-cell{background:transparent;cursor:default;border:none}.day-cell.empty-cell:hover{transform:none}
+        .day-cell.is-today{box-shadow:0 0 0 2px rgba(6,182,212,.4)}
+        .day-cell.is-today-comum{box-shadow:0 0 0 2px rgba(168,85,247,.4)}
+        .stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;transition:all .25s}
+        .stat-card:hover{border-color:rgba(6,182,212,.3);transform:translateY(-2px)}
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;padding:16px}
+        .modal-box{background:#0f1a2e;border:1px solid var(--border);border-radius:18px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;transition:all .25s}
+        .modal-box.scale-in{animation:scaleIn .25s ease forwards}
+        .modal-box.scale-out{animation:scaleOut .2s ease forwards}
+        @keyframes scaleIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+        @keyframes scaleOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.92)}}
+        .input-field{width:100%;background:#0a1220;border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;transition:border-color .2s;outline:none}
+        .input-field:focus{border-color:var(--primary)}.input-field::placeholder{color:#4a5e78}
+        .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 20px;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;transition:all .2s;border:none;font-family:'DM Sans',sans-serif}
+        .btn-primary{background:var(--primary);color:#000}.btn-primary:hover{background:#22d3ee;transform:translateY(-1px)}
+        .btn-primary-comum{background:#a855f7;color:#fff}.btn-primary-comum:hover{background:#c084fc;transform:translateY(-1px)}
+        .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}.btn-ghost:hover{background:var(--card-hover);color:var(--text)}
+        .btn-danger{background:rgba(239,68,68,.15);color:#f87171}.btn-danger:hover{background:rgba(239,68,68,.25)}
+        .btn-success{background:rgba(16,185,129,.15);color:#34d399}.btn-success:hover{background:rgba(16,185,129,.25)}
+        #toast-container{position:fixed;top:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
+        .toast{padding:12px 18px;border-radius:12px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:10px;min-width:260px;box-shadow:0 8px 30px rgba(0,0,0,.4);animation:toastIn .3s ease forwards}
+        .toast-success{background:#065f46;color:#a7f3d0;border:1px solid rgba(16,185,129,.3)}
+        .toast-error{background:#7f1d1d;color:#fca5a5;border:1px solid rgba(239,68,68,.3)}
+        .toast-info{background:#164e63;color:#a5f3fc;border:1px solid rgba(6,182,212,.3)}
+        .toast-exit{animation:toastOut .3s ease forwards}
+        @keyframes toastIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+        @keyframes toastOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(40px)}}
+        .chart-bar{border-radius:3px 3px 0 0;transition:height .6s cubic-bezier(.34,1.56,.64,1);position:relative;min-width:0}
+        .chart-bar:hover{filter:brightness(1.3)}
+        .whatsapp-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#0a1220;border:1px solid var(--border);border-radius:10px;transition:all .2s}
+        .whatsapp-item:hover{border-color:rgba(16,185,129,.3)}
+        .progress-track{width:100%;height:8px;background:#0a1220;border-radius:4px;overflow:hidden}
+        .progress-fill{height:100%;border-radius:4px;transition:width .6s ease,background .3s}
+        .settings-meter-tab{flex:1;padding:8px 12px;border-radius:8px;cursor:pointer;text-align:center;font-size:13px;font-weight:600;border:1px solid var(--border);transition:all .2s}
+        .settings-meter-tab.active-geral{background:rgba(6,182,212,.15);border-color:rgba(6,182,212,.3);color:#22d3ee}
+        .settings-meter-tab.active-comum{background:rgba(168,85,247,.15);border-color:rgba(168,85,247,.3);color:#c084fc}
+        @media(max-width:640px){
+            .day-cell{min-height:46px;padding:3px;border-radius:7px}
+            .day-cell .day-num{font-size:10px}.day-cell .day-reading{font-size:8px}.day-cell .day-consumption{font-size:8px}
+            .meter-tab{padding:8px 10px}.meter-tab .tab-icon{width:26px;height:26px;font-size:12px}.meter-tab .tab-label{font-size:10px}
+        }
+        .fade-up{animation:fadeUp .5s ease forwards;opacity:0}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+        @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+    </style>
+</head>
+<body class="font-body">
+    <div class="bg-blob blob-1"></div>
+    <div class="bg-blob blob-2"></div>
+    <div class="bg-blob blob-3"></div>
+    <div id="toast-container"></div>
+
+    <header class="relative z-10 bg-gradient-to-br from-[#0a1628] to-[#0c1a2e] border-b border-[var(--border)]">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-teal-500 flex items-center justify-center">
+                    <i class="fas fa-tint text-black text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-lg leading-tight text-white">HidroControle</h1>
+                    <p class="text-[11px] text-[var(--muted)] leading-tight">Registro de Leitura Cagece</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="openSettingsModal()" class="btn btn-ghost text-sm" aria-label="Configurações"><i class="fas fa-cog"></i><span class="hidden sm:inline">Configurar</span></button>
+                <button onclick="exportPDF()" class="btn btn-ghost text-sm" aria-label="Exportar PDF"><i class="fas fa-file-pdf"></i><span class="hidden sm:inline">PDF</span></button>
+                <button onclick="openWhatsAppModal()" class="btn btn-success text-sm" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i><span class="hidden sm:inline">WhatsApp</span></button>
+            </div>
+        </div>
+        <div class="wave-container"><svg viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0,20 C200,40 400,0 600,20 C800,40 1000,0 1200,20 L1200,40 L0,40 Z" fill="var(--bg)"/></svg></div>
+    </header>
+
+    <main class="relative z-10 max-w-6xl mx-auto px-4 py-6">
+        <div class="max-w-md mx-auto mb-6 fade-up" style="animation-delay:.05s">
+            <div class="meter-tabs">
+                <div id="tab-geral" class="meter-tab active-geral" onclick="switchMeter('geral')" role="tab" aria-selected="true" tabindex="0">
+                    <div class="tab-icon"><i class="fas fa-home text-cyan-400"></i></div>
+                    <div class="tab-label text-xs font-semibold text-slate-300">Hidrometro Geral</div>
+                    <div class="tab-indicator"></div>
+                </div>
+                <div id="tab-comum" class="meter-tab" onclick="switchMeter('comum')" role="tab" aria-selected="false" tabindex="0">
+                    <div class="tab-icon"><i class="fas fa-building text-purple-400"></i></div>
+                    <div class="tab-label text-xs font-semibold text-slate-300">Area Comum</div>
+                    <div class="tab-indicator"></div>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex items-center justify-center gap-4 mb-6 fade-up" style="animation-delay:.1s" aria-label="Navegação de mês">
+            <button onclick="prevMonth()" class="w-10 h-10 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center hover:bg-[var(--card-hover)] transition-colors" aria-label="Mês anterior"><i class="fas fa-chevron-left text-sm text-[var(--muted)]"></i></button>
+            <div class="text-center min-w-[200px]"><span id="month-label" class="font-display font-bold text-xl text-white"></span></div>
+            <button onclick="nextMonth()" class="w-10 h-10 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center hover:bg-[var(--card-hover)] transition-colors" aria-label="Próximo mês"><i class="fas fa-chevron-right text-sm text-[var(--muted)]"></i></button>
+            <button onclick="goToToday()" class="ml-2 px-3 h-10 rounded-xl bg-[var(--primary-dim)] border border-cyan-500/20 text-cyan-400 text-sm font-semibold hover:bg-cyan-500/20 transition-colors">Hoje</button>
+        </nav>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+            <section class="lg:col-span-2 fade-up" style="animation-delay:.2s" aria-label="Calendário">
+                <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5">
+                    <div class="cal-grid mb-1">
+                        <div class="text-center text-[10px] sm:text-xs font-bold text-[var(--muted)] py-2 uppercase tracking-widest">Dom</div>
+                        <div class="text-center text-[10px] sm:text-xs font-bold text-[var(--muted)] py-2 uppercase tracking-widest">Seg</div>
+                        <div class="text-center text-[10px] sm:text-xs font-bold text-[var(--muted)] py-2 uppercase tracking-widest">Ter</div>
+                        <div class="text-center text-[10px] sm:text-xs font-bold text-[var(--muted)] py-2 uppercase tracking-widest">Qua</div>
+                        <div class="text-center text-[10px] sm:text-xs font-bold text-[var(--muted)] py-2 uppercase tracking-widest">Qui</div>
+                        <div class="text-center text-[10px] sm:text-xs font-bold text-[var(--muted)] py-2 uppercase tracking-widest">Sex</div>
+                        <div class="text-center text-[10px] sm:text-xs font-bold text-[var(--muted)] py-2 uppercase tracking-widest">Sab</div>
+                    </div>
+                    <div id="calendar-grid" class="cal-grid"></div>
+                    <div class="flex items-center gap-4 mt-4 pt-3 border-t border-[var(--border)] text-[11px] text-[var(--muted)] flex-wrap">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500/30 border border-emerald-500/40"></span> Dentro da meta</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-red-500/30 border border-red-500/40"></span> Acima da meta</span>
+                        <span class="flex items-center gap-1.5"><span id="legend-neutral-dot" class="w-3 h-3 rounded bg-cyan-500/20 border border-cyan-500/30"></span><span id="legend-neutral-text">Sem consumo calculado</span></span>
+                        <span class="flex items-center gap-1.5"><span id="legend-today-dot" class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span> Hoje</span>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="flex flex-col gap-4 fade-up" style="animation-delay:.3s" aria-label="Estatísticas">
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-1"><i id="stat-icon-total" class="fas fa-water text-cyan-400 text-xs"></i><span class="text-[11px] text-[var(--muted)] uppercase tracking-wider font-semibold">Consumo Total</span></div>
+                    <p id="stat-total" class="font-display font-bold text-2xl text-white">--</p>
+                </div>
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-1"><i id="stat-icon-avg" class="fas fa-chart-line text-cyan-400 text-xs"></i><span class="text-[11px] text-[var(--muted)] uppercase tracking-wider font-semibold">Media Diaria</span></div>
+                    <p id="stat-avg" class="font-display font-bold text-2xl text-white">--</p>
+                </div>
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-1"><i id="stat-icon-readings" class="fas fa-calendar-check text-cyan-400 text-xs"></i><span class="text-[11px] text-[var(--muted)] uppercase tracking-wider font-semibold">Leituras Realizadas</span></div>
+                    <p id="stat-readings" class="font-display font-bold text-2xl text-white">--</p>
+                </div>
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-1"><i id="stat-icon-proj" class="fas fa-chart-pie text-cyan-400 text-xs"></i><span class="text-[11px] text-[var(--muted)] uppercase tracking-wider font-semibold">Previsao do Mes</span></div>
+                    <p id="stat-projected" class="font-display font-bold text-2xl text-white">--</p>
+                </div>
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-3"><i id="stat-icon-goal" class="fas fa-bullseye text-cyan-400 text-xs"></i><span class="text-[11px] text-[var(--muted)] uppercase tracking-wider font-semibold">Status das Metas</span></div>
+                    <div id="daily-goal-status" class="mb-2"></div>
+                    <div id="monthly-goal-status" class="mb-3"></div>
+                    <div>
+                        <div class="flex justify-between text-[11px] text-[var(--muted)] mb-1"><span>Meta mensal</span><span id="monthly-progress-text">0%</span></div>
+                        <div class="progress-track"><div id="monthly-progress" class="progress-fill bg-emerald-500" style="width:0%"></div></div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <section class="fade-up" style="animation-delay:.4s" aria-label="Gráfico de consumo">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+                    <div class="flex items-center gap-2"><i id="chart-icon" class="fas fa-chart-bar text-cyan-400 text-sm"></i><h2 class="font-display font-semibold text-white">Consumo Diario</h2></div>
+                    <span id="chart-meter-label" class="text-[11px] text-cyan-400 font-medium bg-cyan-500/10 px-2 py-1 rounded-md">Hidrometro Geral</span>
+                </div>
+                <div id="chart-container"></div>
+            </div>
+        </section>
+
+        <footer class="mt-8 text-center text-[11px] text-[var(--muted)] pb-6"><p>HidroControle &mdash; Dados salvos localmente no seu navegador</p></footer>
+    </main>
+
+    <!-- MODAL: Registrar Leitura -->
+    <div id="modal-reading" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-box scale-in" id="modal-reading-box">
+            <div class="p-5 border-b border-[var(--border)] flex items-center justify-between">
+                <div>
+                    <div class="flex items-center gap-2 mb-0.5">
+                        <span id="reading-meter-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400">GERAL</span>
+                        <h3 class="font-display font-bold text-white text-lg" id="reading-modal-title">Registrar Leitura</h3>
+                    </div>
+                    <p class="text-xs text-[var(--muted)]" id="reading-modal-date"></p>
+                </div>
+                <button onclick="closeModal('modal-reading')" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center transition-colors" aria-label="Fechar"><i class="fas fa-times text-[var(--muted)]"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-[var(--muted)] mb-1.5">Leitura do Hidrometro (m<sup>3</sup>)</label>
+                    <input type="number" id="reading-value" class="input-field" placeholder="Ex: 123.456" inputmode="decimal" step="0.001" min="0">
+                    <p class="text-[11px] text-[var(--muted)] mt-1"><i class="fas fa-info-circle mr-1"></i>Valor em metros cubicos conforme o hidrometro. Sera convertido para litros automaticamente.</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-[var(--muted)] mb-1.5">Horario da Leitura</label>
+                    <input type="time" id="reading-time" class="input-field" value="07:00">
+                </div>
+                <div id="reading-consumption-info" class="hidden rounded-xl p-3 text-sm"></div>
+                <div id="reading-previous-info" class="hidden rounded-xl bg-[#0a1220] border border-[var(--border)] p-3 text-sm">
+                    <p class="text-[var(--muted)] text-xs mb-1">Leitura anterior (dia anterior):</p>
+                    <p id="reading-previous-value" class="font-display font-bold text-white"></p>
+                </div>
+            </div>
+            <div class="p-5 border-t border-[var(--border)] flex items-center gap-2 flex-wrap">
+                <button id="btn-save-reading" onclick="saveReading()" class="btn btn-primary flex-1"><i class="fas fa-save"></i> Salvar</button>
+                <button id="btn-delete-reading" onclick="deleteReading()" class="btn btn-danger hidden"><i class="fas fa-trash"></i></button>
+                <button onclick="closeModal('modal-reading')" class="btn btn-ghost">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Configurações -->
+    <div id="modal-settings" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-box scale-in" id="modal-settings-box">
+            <div class="p-5 border-b border-[var(--border)] flex items-center justify-between">
+                <h3 class="font-display font-bold text-white text-lg">Configuracoes</h3>
+                <button onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center transition-colors" aria-label="Fechar"><i class="fas fa-times text-[var(--muted)]"></i></button>
+            </div>
+            <div class="p-5 space-y-5">
+                <div class="flex gap-2">
+                    <div id="settings-tab-geral" class="settings-meter-tab active-geral" onclick="switchSettingsMeter('geral')">Geral</div>
+                    <div id="settings-tab-comum" class="settings-meter-tab" onclick="switchSettingsMeter('comum')">Area Comum</div>
+                </div>
+                <div id="settings-meter-fields">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-[var(--muted)] mb-1.5">Meta Diaria - <span id="settings-meter-name">Geral</span> (m<sup>3</sup>)</label>
+                        <input type="number" id="setting-daily-goal" class="input-field" placeholder="Ex: 0.500" inputmode="decimal" step="0.001" min="0">
+                        <p class="text-[11px] text-[var(--muted)] mt-1">1 m&sup3; = 1.000 litros. Ex: 0.500 m&sup3; = 500 litros</p>
+                    </div>
+                    <div class="mb-1">
+                        <label class="block text-sm font-medium text-[var(--muted)] mb-1.5">Meta Mensal - <span id="settings-meter-name2">Geral</span> (m<sup>3</sup>)</label>
+                        <input type="number" id="setting-monthly-goal" class="input-field" placeholder="Ex: 15.000" inputmode="decimal" step="0.001" min="0">
+                        <p class="text-[11px] text-[var(--muted)] mt-1">Ex: 15.000 m&sup3; = 15.000 litros = 15 m&sup3;</p>
+                    </div>
+                </div>
+                <div class="border-t border-[var(--border)] pt-4">
+                    <div class="flex items-center gap-2 mb-3"><i class="fab fa-whatsapp text-emerald-400"></i><span class="text-sm font-semibold text-white">Contatos WhatsApp (compartilhado)</span></div>
+                    <div id="whatsapp-list" class="space-y-2 mb-3"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="new-whatsapp" class="input-field flex-1" placeholder="5585999999999" inputmode="tel">
+                        <button onclick="addWhatsApp()" class="btn btn-success text-sm"><i class="fas fa-plus"></i></button>
+                    </div>
+                    <p class="text-[11px] text-[var(--muted)] mt-1">Inclua o codigo do pais (ex: 55) e DDD</p>
+                </div>
+            </div>
+            <div class="p-5 border-t border-[var(--border)] flex items-center gap-2">
+                <button onclick="saveSettings()" class="btn btn-primary flex-1"><i class="fas fa-check"></i> Salvar Configuracoes</button>
+                <button onclick="closeModal('modal-settings')" class="btn btn-ghost">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: WhatsApp -->
+    <div id="modal-whatsapp" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-box scale-in" id="modal-whatsapp-box">
+            <div class="p-5 border-b border-[var(--border)] flex items-center justify-between">
+                <h3 class="font-display font-bold text-white text-lg">Enviar via WhatsApp</h3>
+                <button onclick="closeModal('modal-whatsapp')" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center transition-colors" aria-label="Fechar"><i class="fas fa-times text-[var(--muted)]"></i></button>
+            </div>
+            <div class="p-5">
+                <p class="text-sm text-[var(--muted)] mb-2">O PDF sera baixado com os dados de <strong class="text-white">ambos</strong> os hidrometros. Selecione o contato para abrir o WhatsApp e anexe o arquivo.</p>
+                <div id="whatsapp-send-list" class="space-y-2"></div>
+                <div id="no-whatsapp-msg" class="hidden text-center py-8">
+                    <i class="fab fa-whatsapp text-3xl text-[var(--muted)] mb-2"></i>
+                    <p class="text-sm text-[var(--muted)]">Nenhum contato cadastrado.</p>
+                    <button onclick="closeModal('modal-whatsapp');openSettingsModal()" class="btn btn-ghost text-sm mt-3">Cadastrar contato</button>
+                </div>
+            </div>
+            <div class="p-5 border-t border-[var(--border)]"><button onclick="closeModal('modal-whatsapp')" class="btn btn-ghost w-full">Fechar</button></div>
+        </div>
+    </div>
+
+    <script>
+    const APP_KEY = 'hidrocontrole_';
+    const MONTHS = ['Janeiro','Fevereiro','Marco','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    const DAY_FULL = ['Domingo','Segunda-feira','Terca-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sabado'];
+    const METER_LABELS = { geral:'Hidrometro Geral', comum:'Area Comum' };
+    const M3_TO_LITERS = 1000;
+
+    let state = {
+        currentMeter:'geral', settingsMeter:'geral',
+        currentMonth:new Date().getMonth(), currentYear:new Date().getFullYear(),
+        readings:{ geral:{}, comum:{} },
+        // Metas armazenadas em LITROS internamente
+        dailyGoal:{ geral:500, comum:200 },
+        monthlyGoal:{ geral:15000, comum:6000 },
+        whatsappNumbers:[], editingDate:null
+    };
+
+    // ===== Persistência =====
+    function loadState() {
+        try {
+            const r = localStorage.getItem(APP_KEY+'readings_v2');
+            if (r) { state.readings = JSON.parse(r); }
+            else {
+                const old = localStorage.getItem(APP_KEY+'readings');
+                if (old) { state.readings.geral = JSON.parse(old); state.readings.comum = {}; localStorage.removeItem(APP_KEY+'readings'); saveReadings(); }
+            }
+            const dg = localStorage.getItem(APP_KEY+'daily_goal_v2');
+            if (dg) state.dailyGoal = JSON.parse(dg);
+            else {
+                // Migração: se existia meta antiga (em litros), manter
+                const od = localStorage.getItem(APP_KEY+'daily_goal');
+                if (od) state.dailyGoal.geral = parseInt(od)||500;
+                localStorage.removeItem(APP_KEY+'daily_goal');
+            }
+            const mg = localStorage.getItem(APP_KEY+'monthly_goal_v2');
+            if (mg) state.monthlyGoal = JSON.parse(mg);
+            else {
+                const om = localStorage.getItem(APP_KEY+'monthly_goal');
+                if (om) state.monthlyGoal.geral = parseInt(om)||15000;
+                localStorage.removeItem(APP_KEY+'monthly_goal');
+            }
+            const wa = localStorage.getItem(APP_KEY+'whatsapp');
+            if (wa) state.whatsappNumbers = JSON.parse(wa);
+        } catch(e) { console.error('Erro:', e); }
+    }
+
+    function saveReadings() { localStorage.setItem(APP_KEY+'readings_v2', JSON.stringify(state.readings)); }
+
+    function saveSettings() {
+        // Converte m³ (digitado pelo usuário) para litros para armazenar
+        const dgM3 = parseFloat(document.getElementById('setting-daily-goal').value);
+        const mgM3 = parseFloat(document.getElementById('setting-monthly-goal').value);
+        if (isNaN(dgM3)||dgM3<0) { showToast('Meta diaria invalida','error'); return; }
+        if (isNaN(mgM3)||mgM3<0) { showToast('Meta mensal invalida','error'); return; }
+        state.dailyGoal[state.settingsMeter] = Math.round(dgM3 * M3_TO_LITERS);
+        state.monthlyGoal[state.settingsMeter] = Math.round(mgM3 * M3_TO_LITERS);
+        localStorage.setItem(APP_KEY+'daily_goal_v2', JSON.stringify(state.dailyGoal));
+        localStorage.setItem(APP_KEY+'monthly_goal_v2', JSON.stringify(state.monthlyGoal));
+        localStorage.setItem(APP_KEY+'whatsapp', JSON.stringify(state.whatsappNumbers));
+        closeModal('modal-settings'); render();
+        showToast('Configuracoes salvas','success');
+    }
+
+    // ===== Utilitários =====
+    function fmtDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function parseDate(s) { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+
+    // Formata litros para exibição: abaixo de 1000L mostra em L, acima mostra em m³
+    function fmtConsumption(liters) {
+        if (liters===null||liters===undefined||isNaN(liters)) return '--';
+        const abs = Math.abs(liters);
+        const prefix = liters < 0 ? '-' : '';
+        if (abs >= 1000) return prefix + (abs/M3_TO_LITERS).toFixed(3).replace('.',',') + ' m\u00B3';
+        return prefix + Math.round(abs) + ' L';
+    }
+
+    // Formata leitura (armazenada em litros) para exibição sempre em m³
+    function fmtReading(liters) {
+        return (liters / M3_TO_LITERS).toFixed(3).replace('.',',') + ' m\u00B3';
+    }
+
+    // Converte litros para m³ string (para exibir metas em m³ nos campos de input)
+    function litersToM3Str(liters) {
+        return (liters / M3_TO_LITERS).toFixed(3);
+    }
+
+    function removeAccents(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+
+    // ===== Toast =====
+    function showToast(msg, type='success') {
+        const icons = {success:'check-circle',error:'exclamation-circle',info:'info-circle'};
+        const el = document.createElement('div');
+        el.className = `toast toast-${type}`;
+        el.innerHTML = `<i class="fas fa-${icons[type]||icons.info}"></i> ${msg}`;
+        document.getElementById('toast-container').appendChild(el);
+        setTimeout(()=>{el.classList.add('toast-exit');setTimeout(()=>el.remove(),300)},3000);
+    }
+
+    // ===== Modal =====
+    function openModal(id) {
+        const m=document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex');
+        const box=m.querySelector('.modal-box'); box.classList.remove('scale-out'); box.classList.add('scale-in');
+    }
+    function closeModal(id) {
+        const box=document.getElementById(id).querySelector('.modal-box');
+        box.classList.remove('scale-in'); box.classList.add('scale-out');
+        setTimeout(()=>{const m=document.getElementById(id); m.classList.remove('flex'); m.classList.add('hidden')},200);
+    }
+    document.addEventListener('click', e => { if(e.target.classList.contains('modal-overlay')&&e.target.id) closeModal(e.target.id); });
+
+    // ===== Trocar hidrômetro =====
+    function switchMeter(m) { state.currentMeter = m; updateTabs(); render(); }
+
+    function updateTabs() {
+        const m = state.currentMeter;
+        document.getElementById('tab-geral').className = 'meter-tab'+(m==='geral'?' active-geral':'');
+        document.getElementById('tab-comum').className = 'meter-tab'+(m==='comum'?' active-comum':'');
+        document.getElementById('tab-geral').setAttribute('aria-selected', m==='geral');
+        document.getElementById('tab-comum').setAttribute('aria-selected', m==='comum');
+        const nd = document.getElementById('legend-neutral-dot');
+        const td = document.getElementById('legend-today-dot');
+        nd.className = 'w-3 h-3 rounded '+(m==='geral'?'bg-cyan-500/20 border border-cyan-500/30':'bg-purple-500/20 border border-purple-500/30');
+        td.className = 'w-2 h-2 rounded-full '+(m==='geral'?'bg-cyan-400':'bg-purple-400')+' animate-pulse';
+        const ic = m==='geral'?'text-cyan-400':'text-purple-400';
+        ['stat-icon-total','stat-icon-avg','stat-icon-readings','stat-icon-proj','stat-icon-goal','chart-icon'].forEach(id=>{
+            const el=document.getElementById(id); el.className=el.className.replace(/text-(cyan|purple)-400/,ic);
+        });
+        const cl=document.getElementById('chart-meter-label');
+        cl.textContent=METER_LABELS[m];
+        cl.className='text-[11px] font-medium px-2 py-1 rounded-md '+(m==='geral'?'text-cyan-400 bg-cyan-500/10':'text-purple-400 bg-purple-500/10');
+    }
+
+    // ===== Navegação de mês =====
+    function prevMonth() { state.currentMonth--; if(state.currentMonth<0){state.currentMonth=11;state.currentYear--;} render(); }
+    function nextMonth() { state.currentMonth++; if(state.currentMonth>11){state.currentMonth=0;state.currentYear++;} render(); }
+    function goToToday() { const n=new Date(); state.currentMonth=n.getMonth(); state.currentYear=n.getFullYear(); render(); }
+
+    // ===== Cálculos (tudo em litros internamente) =====
+    function getDailyConsumption(dateStr, meter) {
+        const m = meter||state.currentMeter;
+        const curr = state.readings[m][dateStr];
+        if (!curr) return null;
+        const prev = parseDate(dateStr); prev.setDate(prev.getDate()-1);
+        const prevR = state.readings[m][fmtDate(prev)];
+        if (!prevR) return null;
+        return curr.value - prevR.value;
+    }
+
+    function getMonthlyData(meter) {
+        const m = meter||state.currentMeter;
+        const {currentYear:y, currentMonth:mo} = state;
+        const daysInMonth = new Date(y,mo+1,0).getDate();
+        const readings=[]; let totalConsumption=0, daysWithConsumption=0;
+        for (let d=1; d<=daysInMonth; d++) {
+            const ds = fmtDate(new Date(y,mo,d));
+            const r = state.readings[m][ds];
+            const c = getDailyConsumption(ds, m);
+            if (r) {
+                readings.push({date:ds, day:d, value:r.value, time:r.time, consumption:c});
+                if (c!==null) { totalConsumption+=c; daysWithConsumption++; }
+            }
+        }
+        const avgDaily = daysWithConsumption>0 ? totalConsumption/daysWithConsumption : 0;
+        const todayDate = new Date();
+        const isCurrentMonth = y===todayDate.getFullYear() && mo===todayDate.getMonth();
+        const remainingDays = isCurrentMonth ? Math.max(0, daysInMonth-todayDate.getDate()) : 0;
+        const projectedTotal = totalConsumption + (avgDaily*remainingDays);
+        // Metas já estão em litros, comparação direta
+        const goal = state.dailyGoal[m], mGoal = state.monthlyGoal[m];
+        return {
+            readings, totalConsumption, daysWithConsumption, avgDaily, projectedTotal, daysInMonth,
+            dailyOk: daysWithConsumption>0 ? avgDaily<=goal : null,
+            monthlyOk: totalConsumption>0 ? totalConsumption<=mGoal : null
+        };
+    }
+
+    // ===== Renderização =====
+    function render() { renderMonthLabel(); renderCalendar(); renderStats(); renderChart(); }
+
+    function renderMonthLabel() {
+        document.getElementById('month-label').textContent = `${MONTHS[state.currentMonth]} ${state.currentYear}`;
+    }
+
+    function renderCalendar() {
+        const {currentYear:y, currentMonth:mo, currentMeter:m} = state;
+        const daysInMonth = new Date(y,mo+1,0).getDate();
+        const firstDow = new Date(y,mo,1).getDay();
+        const todayStr = fmtDate(new Date());
+        const isComum = m==='comum';
+        let html = '';
+        for (let i=0; i<firstDow; i++) html += '<div class="day-cell empty-cell"></div>';
+        for (let d=1; d<=daysInMonth; d++) {
+            const ds = fmtDate(new Date(y,mo,d));
+            const r = state.readings[m][ds];
+            const c = getDailyConsumption(ds, m);
+            const isToday = ds===todayStr;
+            const hasCons = c!==null;
+            const over = hasCons && c>state.dailyGoal[m];
+            const ok = hasCons && c<=state.dailyGoal[m];
+            let cls = 'day-cell';
+            if (r) {
+                if (over) cls+=' has-over';
+                else if (ok) cls+=' has-ok';
+                else cls+= isComum?' has-neutral-comum':' has-neutral';
+            }
+            if (isToday) cls+= isComum?' is-today-comum':' is-today';
+            html += `<div class="${cls}" onclick="openReadingModal('${ds}')" tabindex="0" role="button">`;
+            html += `<div class="flex items-center justify-between">`;
+            html += `<span class="day-num text-xs sm:text-sm font-bold ${isToday?(isComum?'text-purple-400':'text-cyan-400'):'text-slate-300'}">${d}</span>`;
+            if (isToday) html += `<span class="w-1.5 h-1.5 rounded-full ${isComum?'bg-purple-400':'bg-cyan-400'} animate-pulse"></span>`;
+            html += `</div>`;
+            if (r) {
+                html += `<div class="day-reading text-[9px] sm:text-[11px] text-[var(--muted)] mt-0.5 truncate">${fmtReading(r.value)}</div>`;
+                if (hasCons) {
+                    const cc = over?'text-red-400':'text-emerald-400';
+                    html += `<div class="day-consumption text-[9px] sm:text-[11px] font-semibold ${cc} truncate">${fmtConsumption(c)}</div>`;
+                }
+            }
+            html += `</div>`;
+        }
+        document.getElementById('calendar-grid').innerHTML = html;
+    }
+
+    function renderStats() {
+        const data = getMonthlyData();
+        document.getElementById('stat-total').textContent = fmtConsumption(data.totalConsumption);
+        document.getElementById('stat-avg').textContent = fmtConsumption(data.avgDaily);
+        document.getElementById('stat-readings').textContent = `${data.readings.length}/${data.daysInMonth}`;
+        document.getElementById('stat-projected').textContent = fmtConsumption(data.projectedTotal);
+
+        const ds = document.getElementById('daily-goal-status');
+        if (data.dailyOk===null) { ds.className='flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/50 text-slate-500 text-xs font-medium'; ds.innerHTML='<i class="fas fa-minus-circle"></i> Sem dados suficientes'; }
+        else if (data.dailyOk) { ds.className='flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium'; ds.innerHTML='<i class="fas fa-check-circle"></i> Dentro da meta diaria'; }
+        else { ds.className='flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 text-red-400 text-xs font-medium'; ds.innerHTML='<i class="fas fa-exclamation-circle"></i> Acima da meta diaria'; }
+
+        const ms = document.getElementById('monthly-goal-status');
+        if (data.monthlyOk===null) { ms.className='flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/50 text-slate-500 text-xs font-medium'; ms.innerHTML='<i class="fas fa-minus-circle"></i> Sem dados'; }
+        else if (data.monthlyOk) { ms.className='flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium'; ms.innerHTML='<i class="fas fa-check-circle"></i> Dentro da meta mensal'; }
+        else { ms.className='flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 text-red-400 text-xs font-medium'; ms.innerHTML='<i class="fas fa-exclamation-circle"></i> Acima da meta mensal'; }
+
+        const mGoal = state.monthlyGoal[state.currentMeter];
+        const pct = mGoal>0 ? Math.min(100,(data.totalConsumption/mGoal)*100) : 0;
+        const bar = document.getElementById('monthly-progress');
+        bar.style.width = pct+'%';
+        bar.className = 'progress-fill '+(pct>=100?'bg-red-500':pct>=80?'bg-amber-500':'bg-emerald-500');
+        document.getElementById('monthly-progress-text').textContent = pct.toFixed(1)+'% da meta mensal';
+    }
+
+    function renderChart() {
+        const data = getMonthlyData();
+        const consumptions = data.readings.filter(r=>r.consumption!==null).map(r=>r.consumption);
+        const goal = state.dailyGoal[state.currentMeter];
+        const maxVal = Math.max(goal*1.5, ...consumptions, 1);
+        const barColor = state.currentMeter==='geral'?'#06b6d4':'#a855f7';
+        const container = document.getElementById('chart-container');
+        if (consumptions.length===0) {
+            container.innerHTML = `<div class="flex items-center justify-center h-40 text-[var(--muted)] text-sm"><i class="fas fa-chart-bar mr-2 opacity-40"></i>Nenhum dado de consumo para exibir</div>`;
+            return;
+        }
+        let html = '<div style="position:relative;height:160px;">';
+        for (let i=0;i<=4;i++) {
+            const pct=(i/4)*100, val=(i/4)*maxVal;
+            html += `<div style="position:absolute;bottom:${pct}%;left:0;right:0;border-top:1px solid rgba(255,255,255,.04);"></div>`;
+            html += `<span style="position:absolute;bottom:calc(${pct}% - 6px);left:0;font-size:9px;color:#4a5e78;transform:translateY(50%);">${fmtConsumption(val)}</span>`;
+        }
+        const goalPct = Math.min(100,(goal/maxVal)*100);
+        html += `<div style="position:absolute;bottom:${goalPct}%;left:30px;right:0;border-top:2px dashed rgba(245,158,11,.4);z-index:2;"></div>`;
+        html += `<span style="position:absolute;bottom:calc(${goalPct}% + 2px);right:0;font-size:9px;color:#f59e0b;white-space:nowrap;">Meta: ${fmtConsumption(goal)}</span>`;
+        html += '<div style="position:absolute;bottom:0;left:30px;right:0;top:0;display:flex;align-items:flex-end;gap:2px;">';
+        for (let d=1;d<=data.daysInMonth;d++) {
+            const r = data.readings.find(x=>x.day===d);
+            const c = r?r.consumption:null;
+            if (c!==null) {
+                const h = Math.max(3,(c/maxVal)*100);
+                const over = c>goal;
+                html += `<div class="chart-bar" style="flex:1;height:${h}%;background:${over?'#ef4444':barColor};opacity:.85;" title="Dia ${d}: ${fmtConsumption(c)}"></div>`;
+            } else { html += `<div style="flex:1;"></div>`; }
+        }
+        html += '</div></div>';
+        html += '<div style="display:flex;margin-left:30px;gap:2px;margin-top:4px;">';
+        for (let d=1;d<=data.daysInMonth;d++) {
+            const show = d===1||d%5===0||d===data.daysInMonth;
+            html += `<div style="flex:1;text-align:center;font-size:8px;color:#4a5e78;">${show?d:''}</div>`;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    // ===== Modal de leitura =====
+    function openReadingModal(dateStr) {
+        state.editingDate = dateStr;
+        const m = state.currentMeter;
+        const isComum = m==='comum';
+        const d = parseDate(dateStr);
+
+        const badge = document.getElementById('reading-meter-badge');
+        badge.textContent = isComum?'AREA COMUM':'GERAL';
+        badge.className = `text-[10px] font-bold px-2 py-0.5 rounded-md ${isComum?'bg-purple-500/15 text-purple-400':'bg-cyan-500/15 text-cyan-400'}`;
+
+        document.getElementById('reading-modal-date').textContent = `${DAY_FULL[d.getDay()]}, ${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}`;
+        document.getElementById('reading-modal-title').textContent = state.readings[m][dateStr]?'Editar Leitura':'Registrar Leitura';
+
+        const existing = state.readings[m][dateStr];
+        // Converte de litros para m³ para exibir no input
+        document.getElementById('reading-value').value = existing ? (existing.value / M3_TO_LITERS) : '';
+        document.getElementById('reading-time').value = existing ? existing.time : '07:00';
+
+        // Leitura anterior
+        const prevD = new Date(d); prevD.setDate(prevD.getDate()-1);
+        const prevStr = fmtDate(prevD);
+        const prevR = state.readings[m][prevStr];
+        const prevInfo = document.getElementById('reading-previous-info');
+        if (prevR) {
+            prevInfo.classList.remove('hidden');
+            document.getElementById('reading-previous-value').textContent = `${fmtReading(prevR.value)} (${prevR.time})`;
+        } else { prevInfo.classList.add('hidden'); }
+
+        // Info de consumo
+        const consInfo = document.getElementById('reading-consumption-info');
+        if (existing) {
+            const c = getDailyConsumption(dateStr, m);
+            if (c!==null) {
+                const over = c>state.dailyGoal[m];
+                consInfo.className = `rounded-xl p-3 text-sm ${over?'bg-red-500/10 border border-red-500/20 text-red-300':'bg-emerald-500/10 border border-emerald-500/20 text-emerald-300'}`;
+                consInfo.innerHTML = `<i class="fas fa-${over?'exclamation-triangle':'check-circle'} mr-1"></i> Consumo nas ultimas 24h: <strong>${fmtConsumption(c)}</strong> ${over?'(acima da meta)':'(dentro da meta)'}`;
+            } else {
+                consInfo.className = 'rounded-xl p-3 text-sm bg-cyan-500/10 border border-cyan-500/20 text-cyan-300';
+                consInfo.innerHTML = '<i class="fas fa-info-circle mr-1"></i> Nao e possivel calcular o consumo sem a leitura do dia anterior.';
+            }
+            consInfo.classList.remove('hidden');
+        } else { consInfo.classList.add('hidden'); }
+
+        document.getElementById('btn-delete-reading').classList.toggle('hidden', !existing);
+        const saveBtn = document.getElementById('btn-save-reading');
+        saveBtn.className = isComum?'btn btn-primary-comum flex-1':'btn btn-primary flex-1';
+
+        openModal('modal-reading');
+        setTimeout(()=>document.getElementById('reading-value').focus(), 250);
+    }
+
+    function saveReading() {
+        const valM3 = parseFloat(document.getElementById('reading-value').value);
+        const time = document.getElementById('reading-time').value || '07:00';
+        if (isNaN(valM3)||valM3<0) { showToast('Insira um valor valido','error'); return; }
+        // Converte m³ para litros para armazenar
+        const valLiters = Math.round(valM3 * M3_TO_LITERS);
+        state.readings[state.currentMeter][state.editingDate] = { value: valLiters, time: time };
+        saveReadings();
+        closeModal('modal-reading');
+        render();
+        showToast(`Leitura salva - ${METER_LABELS[state.currentMeter]} (${fmtReading(valLiters)})`,'success');
+    }
+
+    function deleteReading() {
+        if (!state.editingDate) return;
+        delete state.readings[state.currentMeter][state.editingDate];
+        saveReadings(); closeModal('modal-reading'); render();
+        showToast('Leitura excluida','info');
+    }
+
+    // ===== Configurações =====
+    function switchSettingsMeter(m) {
+        state.settingsMeter = m;
+        document.getElementById('settings-tab-geral').className = 'settings-meter-tab'+(m==='geral'?' active-geral':'');
+        document.getElementById('settings-tab-comum').className = 'settings-meter-tab'+(m==='comum'?' active-comum':'');
+        // Converte de litros para m³ para exibir nos campos
+        document.getElementById('setting-daily-goal').value = litersToM3Str(state.dailyGoal[m]);
+        document.getElementById('setting-monthly-goal').value = litersToM3Str(state.monthlyGoal[m]);
+        document.getElementById('settings-meter-name').textContent = METER_LABELS[m];
+        document.getElementById('settings-meter-name2').textContent = METER_LABELS[m];
+    }
+
+    function openSettingsModal() {
+        state.settingsMeter = state.currentMeter;
+        switchSettingsMeter(state.settingsMeter);
+        renderWhatsAppList();
+        openModal('modal-settings');
+    }
+
+    function renderWhatsAppList() {
+        const c = document.getElementById('whatsapp-list');
+        if (state.whatsappNumbers.length===0) { c.innerHTML='<p class="text-xs text-[var(--muted)] py-2">Nenhum contato cadastrado</p>'; return; }
+        c.innerHTML = state.whatsappNumbers.map((num,i)=>`
+            <div class="whatsapp-item">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center"><i class="fab fa-whatsapp text-emerald-400 text-sm"></i></div>
+                    <span class="text-sm text-slate-300">${num}</span>
+                </div>
+                <button onclick="removeWhatsApp(${i})" class="w-7 h-7 rounded-lg hover:bg-red-500/15 flex items-center justify-center transition-colors" aria-label="Remover"><i class="fas fa-times text-xs text-red-400/70 hover:text-red-400"></i></button>
+            </div>`).join('');
+    }
+
+    function addWhatsApp() {
+        const input = document.getElementById('new-whatsapp');
+        const num = input.value.replace(/\D/g,'');
+        if (num.length<10) { showToast('Numero invalido. Inclua pais e DDD.','error'); return; }
+        if (state.whatsappNumbers.includes(num)) { showToast('Numero ja cadastrado','error'); return; }
+        state.whatsappNumbers.push(num); input.value='';
+        renderWhatsAppList(); showToast('Contato adicionado','success');
+    }
+    function removeWhatsApp(idx) { state.whatsappNumbers.splice(idx,1); renderWhatsAppList(); showToast('Contato removido','info'); }
+
+    // ===== WhatsApp =====
+    function openWhatsAppModal() {
+        const list = document.getElementById('whatsapp-send-list');
+        const noMsg = document.getElementById('no-whatsapp-msg');
+        if (state.whatsappNumbers.length===0) { list.innerHTML=''; noMsg.classList.remove('hidden'); }
+        else {
+            noMsg.classList.add('hidden');
+            list.innerHTML = state.whatsappNumbers.map(num=>`
+                <button onclick="sendToWhatsApp('${num}')" class="whatsapp-item w-full hover:bg-emerald-500/10 group">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center group-hover:bg-emerald-500/25 transition-colors"><i class="fab fa-whatsapp text-emerald-400 text-lg"></i></div>
+                        <div class="text-left"><p class="text-sm text-white font-medium">${num}</p><p class="text-[11px] text-[var(--muted)]">Clique para abrir WhatsApp</p></div>
+                    </div>
+                    <i class="fas fa-external-link-alt text-xs text-emerald-400/50 group-hover:text-emerald-400 transition-colors"></i>
+                </button>`).join('');
+        }
+        openModal('modal-whatsapp');
+    }
+
+    function sendToWhatsApp(num) {
+        generatePDF(true);
+        const dG=getMonthlyData('geral'), dC=getMonthlyData('comum');
+        const msg = encodeURIComponent(
+            `*Relatorio HidroControle - ${MONTHS[state.currentMonth]} ${state.currentYear}*\n\n`+
+            `*HIDROMETRO GERAL:*\nConsumo: ${fmtConsumption(dG.totalConsumption)} | Media: ${fmtConsumption(dG.avgDaily)} | Leituras: ${dG.readings.length}/${dG.daysInMonth}\n\n`+
+            `*AREA COMUM:*\nConsumo: ${fmtConsumption(dC.totalConsumption)} | Media: ${fmtConsumption(dC.avgDaily)} | Leituras: ${dC.readings.length}/${dC.daysInMonth}\n\n`+
+            `Segue o PDF com o relatorio completo.`
+        );
+        window.open(`https://wa.me/${num}?text=${msg}`,'_blank');
+        showToast('PDF baixado! Anexe-o no WhatsApp.','info');
+    }
+
+    // ===== PDF =====
+    function exportPDF(silent) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+        const monthStr = `${MONTHS[state.currentMonth]} ${state.currentYear}`;
+        const noAcc = s => removeAccents(s);
+
+        doc.setFillColor(6,182,212); doc.rect(0,0,210,35,'F');
+        doc.setTextColor(0,0,0); doc.setFontSize(20); doc.setFont('helvetica','bold');
+        doc.text('HidroControle',14,16);
+        doc.setFontSize(11); doc.setFont('helvetica','normal');
+        doc.text(noAcc(`Relatorio de Consumo - ${monthStr}`),14,26);
+        doc.setFontSize(9);
+        doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR')}`,196,26,{align:'right'});
+
+        let y = 44;
+        const meters = [
+            {key:'geral',label:'HIDROMETRO GERAL',color:[6,182,212]},
+            {key:'comum',label:'AREA COMUM',color:[168,85,247]}
+        ];
+
+        meters.forEach((meter, idx) => {
+            const data = getMonthlyData(meter.key);
+            if (idx>0) { y+=3; doc.setDrawColor(200,200,200); doc.line(14,y,196,y); y+=5; }
+
+            doc.setFillColor(...meter.color);
+            doc.roundedRect(14,y,65,7,1.5,1.5,'F');
+            doc.setTextColor(255,255,255); doc.setFontSize(10); doc.setFont('helvetica','bold');
+            doc.text(noAcc(meter.label),17,y+5); y+=12;
+
+            doc.setTextColor(30,30,30); doc.setFontSize(10); doc.setFont('helvetica','normal');
+            const lines = [
+                ['Consumo Total:', fmtConsumption(data.totalConsumption)],
+                ['Media Diaria:', fmtConsumption(data.avgDaily)],
+                ['Leituras:', `${data.readings.length} de ${data.daysInMonth} dias`],
+                ['Previsao do Mes:', fmtConsumption(data.projectedTotal)],
+                ['Meta Diaria:', fmtConsumption(state.dailyGoal[meter.key])],
+                ['Meta Mensal:', fmtConsumption(state.monthlyGoal[meter.key])],
+            ];
+            lines.forEach(([label,value])=>{
+                doc.setTextColor(100,100,100); doc.text(label,14,y);
+                doc.setTextColor(30,30,30); doc.setFont('helvetica','bold'); doc.text(value,72,y);
+                doc.setFont('helvetica','normal'); y+=5.5;
+            });
+
+            y+=1;
+            if (data.dailyOk!==null) {
+                doc.setTextColor(data.dailyOk?16:239,data.dailyOk?185:68,data.dailyOk?129:68);
+                doc.text(data.dailyOk?'[OK] Dentro da meta diaria':'[ALERTA] Acima da meta diaria',14,y); y+=5;
+            }
+            if (data.monthlyOk!==null) {
+                doc.setTextColor(data.monthlyOk?16:239,data.monthlyOk?185:68,data.monthlyOk?129:68);
+                doc.text(data.monthlyOk?'[OK] Dentro da meta mensal':'[ALERTA] Acima da meta mensal',14,y); y+=7;
+            } else { y+=2; }
+
+            if (data.readings.length>0) {
+                const tableData = data.readings.map(r=>{
+                    const dd=parseDate(r.date);
+                    const dateF=`${String(dd.getDate()).padStart(2,'0')}/${String(dd.getMonth()+1).padStart(2,'0')}`;
+                    const readingM3 = fmtReading(r.value);
+                    const cons = r.consumption!==null ? fmtConsumption(r.consumption) : '--';
+                    let status='--';
+                    if (r.consumption!==null) status = r.consumption>state.dailyGoal[meter.key]?'ACIMA':'OK';
+                    return [dateF, r.time, readingM3, cons, status];
+                });
+
+                doc.autoTable({
+                    startY:y,
+                    head:[['Data','Hora','Leitura (m\u00B3)','Consumo','Status']],
+                    body:tableData, theme:'grid',
+                    headStyles:{fillColor:meter.color,textColor:[255,255,255],fontStyle:'bold',fontSize:9},
+                    bodyStyles:{fontSize:9},
+                    columnStyles:{0:{cellWidth:22},1:{cellWidth:20},2:{cellWidth:32,halign:'right'},3:{cellWidth:28,halign:'right'},4:{cellWidth:22,halign:'center'}},
+                    didParseCell:function(d){
+                        if(d.section==='body'&&d.column.index===4){
+                            if(d.cell.raw==='ACIMA'){d.cell.styles.textColor=[239,68,68];d.cell.styles.fontStyle='bold';}
+                            else if(d.cell.raw==='OK'){d.cell.styles.textColor=[16,185,129];d.cell.styles.fontStyle='bold';}
+                        }
+                    },
+                    margin:{left:14,right:14}
+                });
+                y = doc.lastAutoTable.finalY+5;
+            } else {
+                doc.setTextColor(150,150,150); doc.setFontSize(9);
+                doc.text('Nenhuma leitura registrada.',14,y); y+=8;
+            }
+        });
+
+        const pageCount = doc.internal.getNumberOfPages();
+        for (let i=1;i<=pageCount;i++) {
+            doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150,150,150);
+            doc.text('HidroControle - Registro de Leitura Cagece',14,290);
+            doc.text(`Pagina ${i} de ${pageCount}`,196,290,{align:'right'});
+        }
+
+        const fileName = `hidrocontrole-${state.currentYear}-${String(state.currentMonth+1).padStart(2,'0')}.pdf`;
+        doc.save(fileName);
+        if (!silent) showToast(`PDF "${fileName}" baixado`,'success');
+    }
+
+    // ===== Teclado =====
+    document.addEventListener('keydown', e => {
+        if (e.key==='Escape') ['modal-reading','modal-settings','modal-whatsapp'].forEach(id=>{
+            if(!document.getElementById(id).classList.contains('hidden')) closeModal(id);
+        });
+        if (e.key==='Enter'&&!document.getElementById('modal-reading').classList.contains('hidden')) {
+            if(document.activeElement.id==='reading-value'||document.activeElement.id==='reading-time') saveReading();
+        }
+        if (e.key==='Enter'&&document.activeElement.id==='new-whatsapp') addWhatsApp();
+    });
+
+    // ===== Inicialização =====
+    loadState();
+    updateTabs();
+    render();
+    </script>
+</body>
+</html>
